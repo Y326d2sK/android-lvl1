@@ -1,0 +1,50 @@
+#!/bin/bash
+
+# Exit immediately if a command exits with a non-zero status
+set -e
+
+EMAIL="cvzwkx@gmail.com"
+KEY_FILE="$HOME/.ssh/id_ed25519"
+
+echo "Step 1: Checking for existing SSH key..."
+if [ -f "$KEY_FILE" ]; then
+    echo "✔ Found existing SSH key at $KEY_FILE"
+else
+    echo "Creating a new SSH key..."
+    # Generates a secure Ed25519 key without prompting for a passphrase (ideal for scripting)
+    ssh-keygen -t ed25519 -C "$EMAIL" -f "$KEY_FILE" -N ""
+    echo "✔ SSH key generated successfully."
+fi
+
+echo -e "\nStep 2: Starting SSH agent and adding your key..."
+eval "$(ssh-agent -s)"
+ssh-add "$KEY_FILE"
+
+echo -e "\n========================================================"
+echo "Step 3: COPY THE PUBLIC KEY BELOW TO YOUR GITHUB ACCOUNT"
+echo "========================================================"
+echo "Go to: https://github.com/settings/keys"
+echo "Click 'New SSH key', give it a title, and paste this exact block:"
+echo "--------------------------------------------------------"
+cat "${KEY_FILE}.pub"
+echo "--------------------------------------------------------"
+
+echo -e "\nStep 4: Updating your Git repository to use SSH..."
+# This converts your current project's origin from HTTPS to SSH
+if git remote get-url origin > /dev/null 2>&1; then
+    CURRENT_URL=$(git remote get-url origin)
+    if [[ $CURRENT_URL == https://github.com/* ]]; then
+        # Converts https://github.com/USERNAME/REPO.git to git@github.com:USERNAME/REPO.git
+        NEW_URL=$(echo "$CURRENT_URL" | sed 's|https://github.com/|git@github.com:|')
+        git remote set-url origin "$NEW_URL"
+        echo "✔ Remote URL updated from HTTPS to SSH: $NEW_URL"
+    else
+        echo "ℹ Remote URL is already using SSH or is not a GitHub URL."
+    fi
+else
+    echo "⚠️ No git remote named 'origin' found in this directory. Run this inside your project folder."
+fi
+
+echo -e "\nStep 5: Testing your connection..."
+echo "Once you have added the key to GitHub, run this command to test it:"
+echo "ssh -T git@github.com"
